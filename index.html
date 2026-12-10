@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tebak & Cocokkan Ukur Busana — Lab Digital Pengukuran Tubuh Kelas XI</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            linen: '#F9F6F0',
+            linenDark: '#EFE9DD',
+            navy: '#1B2A4A',
+            navyLight: '#2B4170',
+            terracotta: '#C85A32',
+            terracottaHover: '#B04A25',
+            gold: '#D49A3A',
+            goldLight: '#F6E8CC',
+            sage: '#3E6B5C',
+            charcoal: '#2C3038'
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            serif: ['"Playfair Display"', 'serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #F9F6F0;
+      background-image: 
+        radial-gradient(#D49A3A22 1px, transparent 1px),
+        radial-gradient(#1B2A4A11 1px, #F9F6F0 1px);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+      color: #2C3038;
+      overflow-x: hidden;
+    }
+
+    /* Animasi Garis Ukur Putus-Putus Bercahaya */
+    @keyframes dashMove {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    @keyframes pulseGlow {
+      0%, 100% {
+        filter: drop-shadow(0 0 4px rgba(200, 90, 50, 0.6));
+      }
+      50% {
+        filter: drop-shadow(0 0 10px rgba(212, 154, 58, 0.95));
+      }
+    }
+    .measure-line-active {
+      stroke-dasharray: 8 4;
+      animation: dashMove 1s linear infinite, pulseGlow 2s ease-in-out infinite;
+    }
+
+    /* Efek Jahitan (Stitch Border) */
+    .stitch-border {
+      border: 2px dashed rgba(27, 42, 74, 0.25);
+    }
+
+    /* Transisi Halus Layar */
+    .fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Zoom Container */
+    .svg-stage {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .svg-stage.zoomed {
+      transform: scale(1.22);
+    }
+
+    /* Styling Kartu Matching & Animasi Getar */
+    @keyframes shakeCard {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    .shake-wrong {
+      animation: shakeCard 0.35s ease-in-out;
+    }
+
+    /* Print / Screenshot Optimization */
+    @media print {
+      header, footer, .no-print {
+        display: none !important;
+      }
+      body {
+        background: #FFF !important;
+      }
+      #screen-result {
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-terracotta selection:text-white">
+
+  <!-- HEADER ATELIER -->
+  <header class="w-full bg-navy text-linen shadow-md border-b-4 border-gold sticky top-0 z-30 no-print">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="confirmReturnHome()">
+        <!-- Ikon Gunting & Pita Ukur SVG -->
+        <div class="w-10 h-10 rounded-xl bg-gold/20 border border-gold flex items-center justify-center text-gold shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="6" cy="6" r="3"></circle>
+            <circle cx="6" cy="18" r="3"></circle>
+            <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+            <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+            <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-serif text-base sm:text-xl font-bold tracking-wide text-white leading-tight">
+            Tebak & Cocokkan Ukur Busana
+          </h1>
+          <p class="text-[11px] sm:text-xs text-goldLight/90 font-medium">
+            Lab Digital Pengukuran Tubuh • Kelas XI SMK
+          </p>
+        </div>
+      </div>
+
+      <!-- Kontrol Suara & Referensi Materi -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btn-sound" onclick="toggleSound()" title="Suara Efek"
+          class="p-2.5 rounded-xl bg-navyLight hover:bg-white/10 text-goldLight transition flex items-center gap-1.5 text-xs font-semibold border border-white/10">
+          <span id="sound-icon">🔊</span>
+          <span class="hidden sm:inline" id="sound-label">Suara</span>
+        </button>
+        <button onclick="openGuideModal()"
+          class="px-3 py-2 rounded-xl bg-gold text-navy hover:bg-amber-400 font-bold text-xs sm:text-sm transition shadow-sm flex items-center gap-1">
+          <span>📚</span>
+          <span>Materi & Panduan</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+
+    <!-- ==================== 1. START SCREEN (BERANDA) ==================== -->
+    <section id="screen-start" class="fade-in">
+      <div class="bg-white rounded-3xl shadow-xl border border-linenDark overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          
+          <!-- Kolom Kiri: Ilustrasi Studio Jahit -->
+          <div class="lg:col-span-5 bg-navy text-linen p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+            <div class="relative z-10">
+              <span class="inline-block px-3 py-1 rounded-full bg-terracotta text-white text-xs font-bold tracking-wider uppercase mb-3 shadow">
+                Desain & Produksi Busana XI
+              </span>
+              <h2 class="font-serif text-2xl sm:text-3xl font-bold text-white leading-snug mb-2.5">
+                Lab Digital <span class="text-gold italic">Anthropometri</span> Tubuh
+              </h2>
+              <p class="text-xs sm:text-sm text-linen/80 leading-relaxed">
+                Kuasai 12 titik pengukuran tubuh standar konstruksi pola melalui tantangan visual manekin anatomi dan pencocokan teknik ukur!
+              </p>
+            </div>
+
+            <!-- Ilustrasi Dekoratif Manekin Atelier -->
+            <div class="my-5 flex justify-center relative z-10">
+              <svg class="w-40 h-40 sm:w-48 sm:h-48 drop-shadow-lg" viewBox="0 0 200 220" fill="none">
+                <rect x="96" y="155" width="8" height="45" rx="3" fill="#D49A3A"/>
+                <path d="M70 205 C70 198, 130 198, 130 205 L135 212 L65 212 Z" fill="#D49A3A"/>
+                <ellipse cx="100" cy="24" rx="11" ry="5" fill="#D49A3A"/>
+                <rect x="92" y="25" width="16" height="16" rx="4" fill="#EFE9DD"/>
+                <path d="M64 46 C76 40, 124 40, 136 46 L142 66 C133 78, 126 94, 123 108 C128 124, 138 140, 135 156 L65 156 C62 140, 72 124, 77 108 C74 94, 67 78, 58 66 Z" fill="#F9F6F0" stroke="#D49A3A" stroke-width="2.5"/>
+                <line x1="100" y1="41" x2="100" y2="156" stroke="#1B2A4A" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <path d="M68 78 Q100 86 132 78" stroke="#C85A32" stroke-width="2.5" stroke-dasharray="5 3" class="measure-line-active"/>
+                <path d="M77 108 Q100 113 123 108" stroke="#D49A3A" stroke-width="2.5"/>
+                <path d="M66 138 Q100 145 134 138" stroke="#1B2A4A" stroke-width="1.5" stroke-dasharray="3 3"/>
+              </svg>
+            </div>
+
+            <div class="relative z-10 grid grid-cols-3 gap-2 text-center border-t border-white/15 pt-4 text-xs">
+              <div>
+                <div class="font-bold text-gold text-base">3 Mode</div>
+                <div class="text-linen/70">Interaktif</div>
+              </div>
+              <div>
+                <div class="font-bold text-gold text-base">12 Ukuran</div>
+                <div class="text-linen/70">Standar Pola</div>
+              </div>
+              <div>
+                <div class="font-bold text-gold text-base">Rapor</div>
+                <div class="text-linen/70">Kompetensi</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Form Identitas & Pilih 3 Mode Permainan -->
+          <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
+            <div class="mb-4">
+              <span class="text-xs font-bold uppercase tracking-widest text-terracotta">Identitas & Pemilihan Mode</span>
+              <h3 class="font-serif text-2xl font-bold text-navy mt-0.5">
+                Masuk ke Ruang Atelier
+              </h3>
+            </div>
+
+            <div class="space-y-4">
+              <!-- Input Nama & Kelas -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="player-name" class="block text-xs font-bold text-navy mb-1">
+                    Nama Lengkap Siswa <span class="text-terracotta">*</span>
+                  </label>
+                  <input type="text" id="player-name" placeholder="Contoh: Andi Salsabila"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-linen border-2 border-linenDark focus:border-navy focus:bg-white outline-none text-navy text-sm font-medium transition" />
+                </div>
+                <div>
+                  <label for="player-class" class="block text-xs font-bold text-navy mb-1">
+                    Kelas <span class="text-terracotta">*</span>
+                  </label>
+                  <input type="text" id="player-class" value="XI Busana 1" placeholder="Misal: XI Busana 1"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-linen border-2 border-linenDark focus:border-navy focus:bg-white outline-none text-charcoal text-sm font-medium transition" />
+                </div>
+              </div>
+              <p id="name-error" class="hidden text-xs text-terracotta font-semibold">
+                ⚠️ Harap lengkapi Nama Siswa dan Kelas terlebih dahulu untuk pencatatan rapor.
+              </p>
+
+              <!-- Pilihan 3 Mode Permainan -->
+              <div>
+                <label class="block text-xs font-bold text-navy mb-2">
+                  Pilih Mode Latihan / Evaluasi:
+                </label>
+                <div class="space-y-2.5">
+                  
+                  <!-- Mode 1 -->
+                  <button onclick="selectModeAndStart('visual')"
+                    class="w-full text-left p-3.5 rounded-2xl border-2 border-linenDark bg-linen/60 hover:bg-goldLight/40 hover:border-navy transition flex items-center justify-between gap-3 group">
+                    <div class="flex items-center gap-3">
+                      <div class="w-11 h-11 rounded-xl bg-navy text-gold flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                        👗
+                      </div>
+                      <div>
+                        <div class="font-bold text-navy text-sm sm:text-base flex items-center gap-2">
+                          <span>Mode 1: Tebak Gambar Ukuran</span>
+                          <span class="px-2 py-0.5 rounded-md bg-navy/10 text-navy text-[10px] font-bold">12 Soal Visual</span>
+                        </div>
+                        <p class="text-xs text-charcoal/75 mt-0.5">
+                          Identifikasi garis ukur beranimasi pada manekin tampak depan & belakang.
+                        </p>
+                      </div>
+                    </div>
+                    <span class="text-navy font-bold text-lg group-hover:translate-x-1 transition">➔</span>
+                  </button>
+
+                  <!-- Mode 2 -->
+                  <button onclick="selectModeAndStart('matching')"
+                    class="w-full text-left p-3.5 rounded-2xl border-2 border-linenDark bg-linen/60 hover:bg-goldLight/40 hover:border-navy transition flex items-center justify-between gap-3 group">
+                    <div class="flex items-center gap-3">
+                      <div class="w-11 h-11 rounded-xl bg-sage text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                        🔗
+                      </div>
+                      <div>
+                        <div class="font-bold text-navy text-sm sm:text-base flex items-center gap-2">
+                          <span>Mode 2: Mencocokkan Ukuran</span>
+                          <span class="px-2 py-0.5 rounded-md bg-sage/15 text-sage text-[10px] font-bold">2 Ronde • 10 Pasang</span>
+                        </div>
+                        <p class="text-xs text-charcoal/75 mt-0.5">
+                          Pasangkan nama istilah ukuran dengan titik patokan & teknik mengukurnya.
+                        </p>
+                      </div>
+                    </div>
+                    <span class="text-sage font-bold text-lg group-hover:translate-x-1 transition">➔</span>
+                  </button>
+
+                  <!-- Mode 3 -->
+                  <button onclick="selectModeAndStart('complete')"
+                    class="w-full text-left p-4 rounded-2xl border-2 border-terracotta bg-terracotta text-white hover:bg-terracottaHover shadow-lg shadow-terracotta/20 transition flex items-center justify-between gap-3 group">
+                    <div class="flex items-center gap-3">
+                      <div class="w-11 h-11 rounded-xl bg-white/20 text-goldLight flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition">
+                        🏆
+                      </div>
+                      <div>
+                        <div class="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                          <span>Mode 3: Tantangan Lengkap</span>
+                          <span class="px-2 py-0.5 rounded-md bg-gold text-navy text-[10px] font-extrabold uppercase">Rekomendasi</span>
+                        </div>
+                        <p class="text-xs text-white/90 mt-0.5">
+                          Gabungan Mode 1 (Tebak Gambar) + Mode 2 (Mencocokkan) untuk Rapor Akhir.
+                        </p>
+                      </div>
+                    </div>
+                    <span class="text-white font-bold text-lg group-hover:translate-x-1 transition">➔</span>
+                  </button>
+
+                </div>
+              </div>
+
+              <!-- Tombol Referensi Materi Sebelum Bermain -->
+              <div class="pt-1 flex items-center justify-between border-t border-linenDark">
+                <span class="text-xs text-charcoal/70">Belum hafal titik ukur? Baca ringkasan dulu:</span>
+                <button onclick="openGuideModal()"
+                  class="px-3.5 py-2 rounded-xl bg-linenDark hover:bg-goldLight text-navy font-bold text-xs transition flex items-center gap-1.5">
+                  <span>📖</span>
+                  <span>Ringkasan 12 Ukuran Dasar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2A. GAMEPLAY MODE 1: TEBAK GAMBAR UKURAN ==================== -->
+    <section id="screen-game-visual" class="hidden fade-in space-y-4">
+      
+      <!-- Top HUD -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-linenDark flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="hud-mode-badge" class="px-3 py-1.5 rounded-xl bg-navy text-gold font-bold text-xs sm:text-sm">
+            Tebak Gambar
+          </div>
+          <div>
+            <div id="hud-level-title" class="text-xs sm:text-sm font-bold text-navy">
+              Identifikasi Titik Ukur
+            </div>
+            <div class="text-xs text-charcoal/70">
+              Soal <span id="hud-q-num" class="font-bold text-terracotta">1</span> dari <span id="hud-q-total">12</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="px-3 py-1.5 rounded-xl bg-linen border border-linenDark flex items-center gap-1.5" title="Waktu Soal">
+            <span class="text-sm">⏱️</span>
+            <span id="hud-timer" class="font-mono font-bold text-sm text-navy">35s</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-goldLight/60 border border-gold/40 flex items-center gap-1.5" title="Kombo Benar">
+            <span class="text-sm">🔥</span>
+            <span id="hud-streak" class="font-bold text-sm text-terracotta">0x</span>
+          </div>
+          <div class="px-3.5 py-1.5 rounded-xl bg-navy text-white flex items-center gap-1.5 shadow-sm">
+            <span class="text-xs text-gold font-semibold">SKOR</span>
+            <span id="hud-score" class="font-bold text-sm sm:text-base text-gold">0</span>
+          </div>
+        </div>
+
+        <div class="w-full bg-linenDark h-2 rounded-full overflow-hidden mt-1">
+          <div id="hud-progress-bar" class="bg-terracotta h-full transition-all duration-500 rounded-full" style="width: 8.33%"></div>
+        </div>
+      </div>
+
+      <!-- Area Utama Soal -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- PANEL VISUAL SVG -->
+        <div class="lg:col-span-6 bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-linenDark flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-3 py-1 rounded-full bg-linen text-navy text-xs font-bold border border-linenDark">
+              🔍 Amati Garis Pita Ukur
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-zoom" onclick="toggleZoom()"
+                class="px-3 py-1.5 rounded-xl bg-linen hover:bg-linenDark text-navy text-xs font-bold transition flex items-center gap-1 border border-linenDark">
+                <span>🔎</span>
+                <span id="zoom-text">Perbesar</span>
+              </button>
+              <button id="btn-hint" onclick="useHint()"
+                class="px-3 py-1.5 rounded-xl bg-goldLight hover:bg-amber-200 text-navy text-xs font-bold transition flex items-center gap-1 border border-gold/40">
+                <span>💡</span>
+                <span>Petunjuk (-25)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="relative bg-linen rounded-2xl stitch-border flex items-center justify-center overflow-hidden min-h-[280px] sm:min-h-[330px] p-4">
+            <div id="svg-container" class="svg-stage w-full h-full flex items-center justify-center"></div>
+          </div>
+
+          <div id="hint-box" class="hidden mt-3 p-3.5 rounded-2xl bg-goldLight/60 border border-gold text-navy text-xs sm:text-sm fade-in">
+            <div class="font-bold flex items-center gap-1.5 text-terracotta mb-0.5">
+              <span>📐 Petunjuk Titik Patokan:</span>
+            </div>
+            <p id="hint-text" class="leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- PANEL PERTANYAAN & OPSI -->
+        <div class="lg:col-span-6 bg-white rounded-3xl p-5 sm:p-7 shadow-md border border-linenDark flex flex-col justify-between">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-terracotta mb-1.5" id="question-category">
+              Standar Konstruksi Pola
+            </div>
+            <h3 id="question-text" class="font-serif text-xl sm:text-2xl font-bold text-navy leading-snug mb-6">
+              Pertanyaan...
+            </h3>
+            <div id="options-container" class="space-y-3"></div>
+          </div>
+
+          <div class="mt-6 pt-4 border-t border-linenDark flex items-center justify-between text-xs text-charcoal/60">
+            <span>Pilih istilah ukuran yang sesuai dengan garis merah</span>
+            <span class="font-semibold text-navy">Poin Maks: +100</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2B. GAMEPLAY MODE 2: MENCOCOKKAN UKURAN ==================== -->
+    <section id="screen-game-matching" class="hidden fade-in space-y-4">
+      
+      <!-- Top HUD Matching -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-linenDark flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="px-3 py-1.5 rounded-xl bg-sage text-white font-bold text-xs sm:text-sm">
+            Mencocokkan Ukuran
+          </div>
+          <div>
+            <div class="text-xs sm:text-sm font-bold text-navy">
+              Ronde <span id="match-round-num" class="text-terracotta">1</span> dari <span id="match-round-total">2</span>
+            </div>
+            <div class="text-xs text-charcoal/70">
+              Terpasang: <span id="match-paired-count" class="font-bold text-sage">0</span>/5 Pasang
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Nyawa / Kesempatan -->
+          <div class="px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 flex items-center gap-1" title="Kesempatan Salah">
+            <span id="match-hearts" class="text-sm tracking-tighter">❤️❤️❤️❤️❤️</span>
+          </div>
+
+          <!-- Streak -->
+          <div class="px-3 py-1.5 rounded-xl bg-goldLight/60 border border-gold/40 flex items-center gap-1.5">
+            <span class="text-sm">🔥</span>
+            <span id="match-streak" class="font-bold text-sm text-terracotta">0x</span>
+          </div>
+
+          <!-- Skor -->
+          <div class="px-3.5 py-1.5 rounded-xl bg-navy text-white flex items-center gap-1.5 shadow-sm">
+            <span class="text-xs text-gold font-semibold">SKOR</span>
+            <span id="match-score" class="font-bold text-sm sm:text-base text-gold">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instruksi & Umpan Balik Cepat Matching -->
+      <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-md border border-linenDark">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-linenDark">
+          <div>
+            <h3 class="font-serif text-lg sm:text-xl font-bold text-navy">
+              Pasangkan Nama Ukuran dengan Cara Mengukurnya
+            </h3>
+            <p class="text-xs text-charcoal/75">
+              Klik (atau seret) kartu <strong>Nama Ukuran</strong> di kolom kiri, lalu klik pasangannya di kolom kanan.
+            </p>
+          </div>
+          <div id="match-live-feedback" class="px-3.5 py-2 rounded-xl bg-linen text-navy text-xs font-semibold border border-linenDark">
+            💡 Pilih salah satu istilah ukuran di kiri untuk memulai
+          </div>
+        </div>
+
+        <!-- Papan Pencocokan Dua Kolom + Garis Penghubung SVG -->
+        <div id="matching-board" class="relative mt-5 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8 items-stretch select-none">
+          
+          <!-- SVG Overlay Garis Penghubung (Tampil di layar md ke atas) -->
+          <svg id="matching-lines-svg" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+
+          <!-- Kolom Kiri: Nama Istilah Ukuran -->
+          <div class="md:col-span-5 space-y-3 z-20">
+            <div class="text-xs font-bold uppercase tracking-wider text-navy/70 px-1">
+              1. Istilah Ukuran Tubuh
+            </div>
+            <div id="match-left-col" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Spacer Tengah untuk Garis Visual -->
+          <div class="hidden md:flex md:col-span-2 items-center justify-center pointer-events-none">
+            <div class="h-full border-r-2 border-dashed border-linenDark"></div>
+          </div>
+
+          <!-- Kolom Kanan: Deskripsi Cara Mengukur -->
+          <div class="md:col-span-5 space-y-3 z-20">
+            <div class="text-xs font-bold uppercase tracking-wider text-terracotta px-1">
+              2. Teknik & Titik Patokan Ukur
+            </div>
+            <div id="match-right-col" class="space-y-2.5"></div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== 3. FINAL REPORT SCREEN (RAPOR KOMPETENSI) ==================== -->
+    <section id="screen-result" class="hidden fade-in">
+      <div id="certificate-card" class="bg-white rounded-3xl shadow-xl border-2 border-gold overflow-hidden">
+        
+        <!-- Banner Atas Rapor / Sertifikat -->
+        <div class="bg-navy text-white p-6 sm:p-8 text-center relative border-b-4 border-gold">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gold text-navy text-xs font-extrabold uppercase tracking-wider mb-3">
+            <span>🎓</span>
+            <span>Rapor Kompetensi Anthropometri Tubuh</span>
+          </div>
+          <h2 id="result-predicate" class="font-serif text-2xl sm:text-4xl font-bold text-gold mb-1.5">
+            Sangat Kompeten (Mahir Modiste)
+          </h2>
+          <p id="result-student-info" class="text-sm sm:text-base text-white font-semibold">
+            Andi Salsabila • XI Busana 1
+          </p>
+          <p id="result-mode-info" class="text-xs text-goldLight/80 mt-1">
+            Mode: Tantangan Lengkap • Tanggal: -
+          </p>
+        </div>
+
+        <div class="p-6 sm:p-8 space-y-6">
+          <!-- Ringkasan Skor Utama -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 text-center">
+            <div class="p-4 rounded-2xl bg-linen border border-linenDark">
+              <div class="text-[11px] font-bold text-charcoal/70 uppercase">Total Skor</div>
+              <div id="res-total-score" class="text-2xl sm:text-3xl font-extrabold text-navy mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-linen border border-linenDark">
+              <div class="text-[11px] font-bold text-charcoal/70 uppercase">Ketuntasan</div>
+              <div id="res-accuracy" class="text-2xl sm:text-3xl font-extrabold text-terracotta mt-1">0%</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-linen border border-linenDark">
+              <div class="text-[11px] font-bold text-charcoal/70 uppercase">Item Tepat</div>
+              <div id="res-correct-count" class="text-2xl sm:text-3xl font-extrabold text-sage mt-1">0/0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-linen border border-linenDark">
+              <div class="text-[11px] font-bold text-charcoal/70 uppercase">Kombo Terbaik</div>
+              <div id="res-max-streak" class="text-2xl sm:text-3xl font-extrabold text-gold mt-1">0x</div>
+            </div>
+          </div>
+
+          <!-- Rincian Analisis Kompetensi per Sesi / Kategori -->
+          <div class="bg-linen/70 rounded-2xl p-5 stitch-border">
+            <h3 class="font-bold text-navy text-sm sm:text-base mb-3 flex items-center gap-2">
+              <span>📊 Analisis Penguasaan Kompetensi</span>
+            </h3>
+            <div id="level-breakdown" class="space-y-3"></div>
+          </div>
+
+          <!-- Catatan Evaluasi Guru -->
+          <div id="result-advice" class="p-4 rounded-2xl bg-goldLight/50 border border-gold text-navy text-sm leading-relaxed"></div>
+
+          <!-- Tombol Aksi Akhir -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 no-print">
+            <button onclick="restartGame()"
+              class="py-3.5 px-5 rounded-2xl bg-terracotta hover:bg-terracottaHover text-white font-bold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2">
+              <span>🔄 Main Lagi</span>
+            </button>
+            <button onclick="printReportCard()"
+              class="py-3.5 px-5 rounded-2xl bg-sage hover:bg-emerald-800 text-white font-bold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2">
+              <span>🖨️ Cetak / Simpan Bukti</span>
+            </button>
+            <button onclick="toggleReviewSection()"
+              class="py-3.5 px-5 rounded-2xl bg-navy hover:bg-navyLight text-white font-bold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2">
+              <span>📖 Tinjau Jawaban</span>
+            </button>
+          </div>
+
+          <!-- Panel Tinjau Pembahasan Lengkap -->
+          <div id="review-container" class="hidden pt-4 border-t border-linenDark space-y-3 fade-in">
+            <h4 class="font-serif text-xl font-bold text-navy">Log Pembahasan & Kunci Standar Ukur</h4>
+            <div id="review-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL UMPAN BALIK MODE 1 ==================== -->
+  <div id="feedback-modal" class="hidden fixed inset-0 z-50 bg-navy/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border-2 border-linenDark overflow-hidden fade-in">
+      <div id="fb-header" class="p-5 text-white flex items-center justify-between bg-sage">
+        <div class="flex items-center gap-3">
+          <span id="fb-icon" class="text-3xl">✅</span>
+          <div>
+            <h4 id="fb-status" class="font-serif text-xl font-bold">Tepat Sekali!</h4>
+            <p id="fb-points" class="text-xs font-semibold opacity-90">+100 Poin</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="p-3.5 rounded-2xl bg-linen border border-linenDark">
+          <div class="text-xs font-bold uppercase text-charcoal/60">Jawaban yang Benar:</div>
+          <div id="fb-correct-answer" class="font-bold text-navy text-base mt-0.5">-</div>
+        </div>
+
+        <div>
+          <div class="text-xs font-bold uppercase text-terracotta mb-1">
+            🧵 Standar Teknik & Kelonggaran Tata Busana:
+          </div>
+          <p id="fb-explanation" class="text-sm text-charcoal leading-relaxed"></p>
+        </div>
+
+        <button id="btn-next-question" onclick="nextQuestion()"
+          class="w-full py-3.5 px-6 rounded-2xl bg-navy hover:bg-navyLight text-white font-bold text-base transition shadow-md flex items-center justify-center gap-2">
+          <span>Lanjutkan</span>
+          <span>➔</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL TRANSISI RONDE / MODE ==================== -->
+  <div id="transition-modal" class="hidden fixed inset-0 z-50 bg-navy/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 text-center shadow-2xl border-2 border-gold fade-in">
+      <div id="trans-icon" class="w-16 h-16 rounded-2xl bg-goldLight text-terracotta mx-auto flex items-center justify-center text-3xl mb-4 border border-gold">
+        🏅
+      </div>
+      <span id="trans-badge" class="px-3 py-1 rounded-full bg-navy text-gold text-xs font-bold uppercase">
+        Tahap 1 Selesai!
+      </span>
+      <h3 id="trans-title" class="font-serif text-2xl font-bold text-navy mt-3">
+        Lanjut ke Sesi Berikutnya
+      </h3>
+      <p id="trans-desc" class="text-sm text-charcoal/80 mt-2 leading-relaxed"></p>
+      <button id="trans-btn"
+        class="mt-6 w-full py-3.5 px-6 rounded-2xl bg-terracotta hover:bg-terracottaHover text-white font-bold text-base shadow-lg transition">
+        Lanjutkan
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL REFERENSI MATERI & PANDUAN ==================== -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-navy/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-linenDark fade-in">
+      <div class="p-5 sm:p-6 flex items-center justify-between border-b border-linenDark shrink-0">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-terracotta">Referensi Belajar Kelas XI</span>
+          <h3 class="font-serif text-xl sm:text-2xl font-bold text-navy">Etika & Standar 12 Ukuran Tubuh</h3>
+        </div>
+        <button onclick="closeGuideModal()" class="w-9 h-9 rounded-full bg-linen hover:bg-linenDark text-navy font-bold">✕</button>
+      </div>
+      
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-charcoal leading-relaxed">
+        <!-- Etika & Persiapan -->
+        <div class="p-4 rounded-2xl bg-goldLight/50 border border-gold">
+          <div class="font-bold text-navy mb-1">📋 Etika & Persiapan Sebelum Mengukur:</div>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>Model berdiri tegak dengan pandangan lurus ke depan dan mengenakan busana yang pas badan.</li>
+            <li>Ikatkan <strong>pita veterban</strong> tepat pada lekuk pinggang terkecil sebagai patokan batas atas dan bawah.</li>
+            <li>Pengukur berdiri di sebelah kanan model, memegang pita ukur dengan rileks (tidak ditarik terlalu kencang).</li>
+          </ul>
+        </div>
+
+        <!-- Tabel Ringkasan 12 Ukuran -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">1. Lingkar Badan</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Sekeliling badan terbesar melewati puncak dada, sejajar lantai + kelonggaran 4 jari (4 cm).</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">2. Lingkar Pinggang</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Sekeliling pinggang terkecil tepat di atas pita veterban + kelonggaran 1 jari.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">3. Lingkar Panggul</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Sekeliling panggul/bokong terbesar (±18–20 cm di bawah pinggang) + kelonggaran 4 jari.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">4. Panjang Punggung</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Dari tulang leher belakang menonjol (tengkuk) lurus ke bawah sampai batas veterban pinggang.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">5. Lebar Punggung</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Mendatar dari batas ketiak kiri ke kanan bagian belakang (±8–9 cm di bawah tulang tengkuk).</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">6. Lebar Muka</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Mendatar dari batas ketiak kiri ke kanan bagian depan (±5 cm di bawah lekuk leher depan).</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">7. Panjang Muka</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Dari lekuk leher depan (tengah muka) lurus ke bawah sampai batas pita veterban pinggang.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">8. Panjang Bahu</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Dari titik pangkal leher tertinggi di bahu sampai titik tulang bahu terendah.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">9. Tinggi Dada / Puncak Dada</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Diukur dari batas pita veterban pinggang tegak lurus ke atas sampai puncak dada.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">10. Lingkar Kerung Lengan</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Sekeliling lubang ketiak/kerung lengan dari titik ujung bahu melewati ketiak.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">11. Lingkar Leher</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Sekeliling pangkal leher melewati lekuk leher depan dan tulang tengkuk belakang.</p>
+          </div>
+          <div class="p-3 rounded-xl bg-linen border border-linenDark">
+            <div class="font-bold text-navy">12. Panjang Lengan & Panjang Rok</div>
+            <p class="text-xs text-charcoal/80 mt-0.5">Lengan: dari ujung bahu ke pergelangan tangan. Rok: dari veterban pinggang ke batas bawah yang diinginkan.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 border-t border-linenDark shrink-0">
+        <button onclick="closeGuideModal()"
+          class="w-full py-3 rounded-2xl bg-navy text-white font-bold text-sm hover:bg-navyLight transition">
+          Tutup & Kembali ke Lab
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="w-full py-4 px-4 text-center text-xs text-charcoal/60 border-t border-linenDark/70 bg-white/50 no-print">
+    Lab Digital Pengukuran Tubuh (Anthropometri) • SMK Desain & Produksi Busana Kelas XI
+  </footer>
+
+  <!-- ==================== JAVASCRIPT LOGIKA GAME LENGKAP ==================== -->
+  <script>
+    // --- AUDIO SYNTHESIZER (Web Audio API) ---
+    let soundEnabled = true;
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+        if (type === 'correct') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.09);
+          osc.frequency.setValueAtTime(783.99, now + 0.18);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.linearRampToValueAtTime(150, now + 0.28);
+          gain.gain.setValueAtTime(0.13, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(460, now);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = soundEnabled ? 'Suara' : 'Mati';
+    }
+
+    // --- TEMPLATE SVG MANEKIN ANATOMI PRESISI TINGGI ---
+    function getFrontTorsoSVG(highlightMarkup, labelView = "TAMPAK DEPAN") {
+      return `
+        <svg viewBox="0 0 260 320" class="w-full max-h-[300px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrowRed" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#C85A32" />
+            </marker>
+          </defs>
+          <rect x="75" y="6" width="110" height="20" rx="10" fill="#1B2A4A"/>
+          <text x="130" y="19" text-anchor="middle" fill="#F6E8CC" font-size="9.5" font-weight="bold" letter-spacing="1">${labelView}</text>
+          
+          <!-- Kepala & Leher -->
+          <ellipse cx="130" cy="48" rx="16" ry="20" fill="#EFE9DD" stroke="#8C7A6B" stroke-width="1.5"/>
+          <path d="M121 66 L121 82 L139 82 L139 66" fill="#EFE9DD" stroke="#8C7A6B" stroke-width="1.5"/>
+          
+          <!-- Siluet Badan & Rok Dasar -->
+          <path d="M121 80 L84 92 L66 168 L77 171 L91 114 L95 142 C99 156, 101 168, 99 178 C88 198, 84 222, 88 265 L172 265 C176 222, 172 198, 161 178 C159 168, 161 156, 165 142 L169 114 L183 171 L194 168 L176 92 L139 80 Z" 
+                fill="#FFFDF9" stroke="#2C3038" stroke-width="2" stroke-linejoin="round"/>
+          
+          <!-- Garis Tengah Muka & Titik Anatomi -->
+          <line x1="130" y1="82" x2="130" y2="265" stroke="#1B2A4A" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 3"/>
+          <!-- Lekuk Leher Depan -->
+          <circle cx="130" cy="85" r="2" fill="#8C7A6B" opacity="0.6"/>
+          <!-- Puncak Dada -->
+          <circle cx="113" cy="134" r="2.2" fill="#8C7A6B" opacity="0.5"/>
+          <circle cx="147" cy="134" r="2.2" fill="#8C7A6B" opacity="0.5"/>
+          <!-- Patokan Veterban Pinggang -->
+          <path d="M99 178 Q130 182 161 178" stroke="#1B2A4A" stroke-opacity="0.28" stroke-width="1.3"/>
+
+          ${highlightMarkup}
+        </svg>
+      `;
+    }
+
+    function getBackTorsoSVG(highlightMarkup, labelView = "TAMPAK BELAKANG") {
+      return `
+        <svg viewBox="0 0 260 320" class="w-full max-h-[300px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrowRedB" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#C85A32" />
+            </marker>
+          </defs>
+          <rect x="70" y="6" width="120" height="20" rx="10" fill="#1B2A4A"/>
+          <text x="130" y="19" text-anchor="middle" fill="#F6E8CC" font-size="9.5" font-weight="bold" letter-spacing="1">${labelView}</text>
+          
+          <!-- Kepala & Sanggul -->
+          <ellipse cx="130" cy="48" rx="16" ry="20" fill="#E2D8C8" stroke="#8C7A6B" stroke-width="1.5"/>
+          <circle cx="130" cy="43" r="9" fill="#D5C7B2" stroke="#8C7A6B" stroke-width="1"/>
+          <path d="M121 66 L121 80 L139 80 L139 66" fill="#EFE9DD" stroke="#8C7A6B" stroke-width="1.5"/>
+          
+          <!-- Siluet Badan Belakang -->
+          <path d="M121 78 L84 90 L66 168 L77 171 L91 114 L96 144 C100 158, 101 168, 99 178 C88 198, 84 222, 88 265 L172 265 C176 222, 172 198, 161 178 C159 168, 160 158, 164 144 L169 114 L183 171 L194 168 L176 90 L139 78 Z" 
+                fill="#FFFDF9" stroke="#2C3038" stroke-width="2" stroke-linejoin="round"/>
+          
+          <!-- Tulang Tengkuk -->
+          <circle cx="130" cy="79" r="3" fill="#1B2A4A" opacity="0.5"/>
+          <line x1="130" y1="79" x2="130" y2="265" stroke="#1B2A4A" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 3"/>
+          <path d="M99 178 Q130 181 161 178" stroke="#1B2A4A" stroke-opacity="0.28" stroke-width="1.3"/>
+
+          ${highlightMarkup}
+        </svg>
+      `;
+    }
+
+    // --- BANK DATA 12 UKURAN TUBUH STANDAR (UNTUK MODE 1 TEBAK GAMBAR) ---
+    const visualQuestions = [
+      {
+        id: 1,
+        category: "Ukuran Lingkar • Tubuh Bagian Atas",
+        question: "Perhatikan garis melingkar merah yang melewati puncak dada terbesar! Istilah ukuran yang ditunjukkan adalah...",
+        hint: "Diukur sekeliling badan terbesar melewati puncak payudara sejajar lantai, ditambah kelonggaran 4 jari (4 cm).",
+        options: ["Lingkar Badan", "Lingkar Pinggang", "Lebar Muka", "Lingkar Leher"],
+        correctIndex: 0,
+        explanation: "Lingkar Badan diukur sekeliling badan terbesar tepat melewati puncak dada, posisi pita ukur sejajar lantai dari depan ke belakang, lalu ditambah kelonggaran 4 jari rapat (± 4 cm).",
+        svg: getFrontTorsoSVG(`
+          <path d="M94 132 C105 142, 155 142, 166 132" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" class="measure-line-active"/>
+          <path d="M94 132 C105 124, 155 124, 166 132" stroke="#C85A32" stroke-width="2" stroke-opacity="0.35" stroke-dasharray="3 3"/>
+          <circle cx="113" cy="136" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="147" cy="136" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 2,
+        category: "Ukuran Lingkar • Patokan Veterban",
+        question: "Garis putus-putus merah ini melingkari lekuk pinggang terkecil tepat di atas pita veterban. Nama ukuran ini adalah...",
+        hint: "Diukur sekeliling pinggang terkecil pas pada ikatan pita veterban dengan kelonggaran 1 jari telunjuk.",
+        options: ["Lingkar Pinggang", "Lingkar Panggul", "Tinggi Panggul", "Panjang Sisi"],
+        correctIndex: 0,
+        explanation: "Lingkar Pinggang diukur sekeliling pinggang terkecil tepat pada ikatan pita veterban, dengan menyelipkan 1 jari sebagai kelonggaran standar.",
+        svg: getFrontTorsoSVG(`
+          <path d="M99 178 Q130 186 161 178" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" class="measure-line-active"/>
+          <path d="M99 178 Q130 171 161 178" stroke="#C85A32" stroke-width="2" stroke-opacity="0.35" stroke-dasharray="3 3"/>
+          <circle cx="99" cy="178" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="161" cy="178" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 3,
+        category: "Ukuran Lingkar • Tubuh Bagian Bawah",
+        question: "Perhatikan garis melingkar pada bagian bokong/panggul terbesar (sekitar 18–20 cm di bawah pinggang). Ukuran apakah ini?",
+        hint: "Diukur sekeliling panggul terbesar sejajar lantai dengan kelonggaran 4 jari rapat agar rok/celana nyaman.",
+        options: ["Lingkar Panggul", "Lingkar Pinggang", "Panjang Rok", "Tinggi Dada"],
+        correctIndex: 0,
+        explanation: "Lingkar Panggul diukur sekeliling bagian panggul/bokong yang paling menonjol (sekitar 18–20 cm di bawah veterban pinggang) dengan kelonggaran 4 jari.",
+        svg: getFrontTorsoSVG(`
+          <path d="M87 224 Q130 233 173 224" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" class="measure-line-active"/>
+          <path d="M87 224 Q130 216 173 224" stroke="#C85A32" stroke-width="2" stroke-opacity="0.35" stroke-dasharray="3 3"/>
+          <circle cx="87" cy="224" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="173" cy="224" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 4,
+        category: "Ukuran Panjang • Tampak Belakang",
+        question: "Amati tampilan BELAKANG! Garis vertikal ditarik dari tulang leher belakang menonjol lurus ke bawah sampai batas pinggang. Ukuran apakah ini?",
+        hint: "Titik awal berada di tulang tengkuk (cervicale) dan berakhir tepat di garis veterban pinggang belakang.",
+        options: ["Panjang Punggung", "Lebar Punggung", "Panjang Muka", "Panjang Bahu"],
+        correctIndex: 0,
+        explanation: "Panjang Punggung diukur dari tulang leher belakang yang menonjol lurus ke bawah mengikuti tulang belakang sampai batas pita veterban pinggang.",
+        svg: getBackTorsoSVG(`
+          <line x1="130" y1="79" x2="130" y2="178" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arrowRedB)" class="measure-line-active"/>
+          <circle cx="130" cy="79" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="130" cy="178" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 5,
+        category: "Ukuran Lebar • Tampak Belakang",
+        question: "Masih pada tampilan BELAKANG! Garis mendatar ini diukur dari batas ketiak kiri ke ketiak kanan (±8–9 cm di bawah tulang leher belakang). Apa namanya?",
+        hint: "Diukur horizontal melintasi tulang belikat punggung dari lipatan ketiak kiri belakang ke kanan belakang.",
+        options: ["Lebar Punggung", "Panjang Punggung", "Lebar Muka", "Panjang Bahu"],
+        correctIndex: 0,
+        explanation: "Lebar Punggung diukur mendatar dari batas ketiak kiri ke ketiak kanan bagian belakang, letaknya sekitar 8–9 cm di bawah tulang leher belakang yang menonjol.",
+        svg: getBackTorsoSVG(`
+          <line x1="93" y1="106" x2="167" y2="106" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" marker-start="url(#arrowRedB)" marker-end="url(#arrowRedB)" class="measure-line-active"/>
+          <circle cx="93" cy="106" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="167" cy="106" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 6,
+        category: "Ukuran Lebar • Tampak Depan",
+        question: "Garis mendatar di bagian DEPAN ini ditarik dari batas ketiak kiri ke ketiak kanan (±5 cm di bawah lekuk leher depan). Disebut ukuran apakah ini?",
+        hint: "Posisinya berada di atas garis lingkar badan, menghubungkan lipatan ketiak depan kiri dan kanan.",
+        options: ["Lebar Muka", "Lebar Punggung", "Lingkar Badan", "Panjang Muka"],
+        correctIndex: 0,
+        explanation: "Lebar Muka diukur mendatar dari batas ketiak kiri ke ketiak kanan bagian depan, tepatnya sekitar 5 cm di bawah lekuk leher depan.",
+        svg: getFrontTorsoSVG(`
+          <line x1="94" y1="107" x2="166" y2="107" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" marker-start="url(#arrowRed)" marker-end="url(#arrowRed)" class="measure-line-active"/>
+          <circle cx="94" cy="107" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="166" cy="107" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 7,
+        category: "Ukuran Panjang • Tampak Depan",
+        question: "Perhatikan garis vertikal di tengah muka yang ditarik dari lekuk leher depan lurus ke bawah sampai batas tali pinggang! Apa nama ukurannya?",
+        hint: "Dimulai dari lekuk pangkal leher depan (tengah muka) lurus vertikal ke bawah hingga menyentuh veterban pinggang.",
+        options: ["Panjang Muka", "Tinggi Dada / Puncak Dada", "Panjang Punggung", "Lingkar Leher"],
+        correctIndex: 0,
+        explanation: "Panjang Muka diukur dari lekuk leher depan lurus vertikal ke bawah sampai batas pita veterban pinggang bagian depan.",
+        svg: getFrontTorsoSVG(`
+          <line x1="130" y1="86" x2="130" y2="178" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arrowRed)" class="measure-line-active"/>
+          <circle cx="130" cy="86" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="130" cy="178" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 8,
+        category: "Ukuran Kemiringan Bahu",
+        question: "Garis pendek miring ini ditarik dari titik pangkal leher tertinggi di bahu sampai titik tulang bahu terendah. Ukuran apakah ini?",
+        hint: "Menghubungkan pangkal leher samping dengan ujung tulang bahu (acromion).",
+        options: ["Panjang Bahu", "Panjang Lengan", "Lebar Muka", "Lingkar Kerung Lengan"],
+        correctIndex: 0,
+        explanation: "Panjang Bahu diukur dari titik leher tertinggi di samping pangkal leher menyusuri garis bahu sampai titik bahu terendah (ujung bahu).",
+        svg: getFrontTorsoSVG(`
+          <line x1="121" y1="80" x2="84" y2="92" stroke="#C85A32" stroke-width="5" stroke-linecap="round" class="measure-line-active"/>
+          <circle cx="121" cy="80" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="84" cy="92" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 9,
+        category: "Ukuran Titik Kupnat Dada",
+        question: "Perhatikan garis vertikal dari batas veterban pinggang tegak lurus ke atas sampai titik puncak dada! Nama ukuran ini adalah...",
+        hint: "Digunakan untuk menentukan letak ujung kupnat (dart) pada pola badan bagian muka.",
+        options: ["Tinggi Dada / Puncak Dada", "Panjang Muka", "Lingkar Badan", "Tinggi Panggul"],
+        correctIndex: 0,
+        explanation: "Tinggi Dada (Puncak Dada) diukur dari batas pita veterban pinggang tegak lurus ke atas tepat sampai puncak dada. Ukuran ini menentukan posisi titik kupnat dada.",
+        svg: getFrontTorsoSVG(`
+          <line x1="113" y1="179" x2="113" y2="135" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arrowRed)" class="measure-line-active"/>
+          <circle cx="113" cy="179" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <circle cx="113" cy="135" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 10,
+        category: "Ukuran Lubang Lengan",
+        question: "Lingkaran merah ini mengelilingi lubang ketiak/kerung lengan dari titik ujung bahu melewati ketiak dan kembali ke titik bahu. Disebut ukuran apakah ini?",
+        hint: "Diukur melingkar pas sekeliling pangkal lengan melalui ketiak, biasanya ditambah 2–4 cm agar lengan leluasa bergerak.",
+        options: ["Lingkar Kerung Lengan", "Panjang Lengan", "Panjang Bahu", "Lebar Punggung"],
+        correctIndex: 0,
+        explanation: "Lingkar Kerung Lengan diukur sekeliling lubang ketiak/kerung lengan mulai dari titik ujung bahu terendah melewati ketiak dan kembali ke titik ujung bahu.",
+        svg: getFrontTorsoSVG(`
+          <ellipse cx="171" cy="104" rx="8" ry="15" transform="rotate(-14 171 104)" stroke="#C85A32" stroke-width="4.5" fill="none" class="measure-line-active"/>
+          <circle cx="175" cy="91" r="4.5" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 11,
+        category: "Ukuran Lingkar Pangkal Leher",
+        question: "Garis merah melingkari pangkal leher melewati lekuk leher depan dan tulang tengkuk belakang. Apa nama ukuran ini?",
+        hint: "Diukur pas sekeliling pangkal leher (tidak mencekik) dengan posisi pita ukur berdiri/miring mengikuti pangkal leher.",
+        options: ["Lingkar Leher", "Panjang Muka", "Panjang Bahu", "Lingkar Badan"],
+        correctIndex: 0,
+        explanation: "Lingkar Leher diukur sekeliling pangkal leher melewati titik lekuk leher depan, samping pangkal leher, dan tulang leher belakang menonjol.",
+        svg: getFrontTorsoSVG(`
+          <path d="M120 79 Q130 89 140 79" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" class="measure-line-active"/>
+          <path d="M120 79 Q130 74 140 79" stroke="#C85A32" stroke-width="2" stroke-opacity="0.4" stroke-dasharray="2 2"/>
+          <circle cx="130" cy="84" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      },
+      {
+        id: 12,
+        category: "Ukuran Panjang Ekstremitas / Busana",
+        question: "Amati dua tanda garis ukur pada gambar: (A) dari ujung bahu ke pergelangan tangan, dan (B) dari pinggang ke batas bawah busana. Keduanya adalah...",
+        hint: "Ukuran panjang untuk komponen lengan dan panjang bawah rok/busana.",
+        options: [
+          "Panjang Lengan & Panjang Rok / Busana",
+          "Panjang Bahu & Tinggi Panggul",
+          "Lingkar Kerung Lengan & Lingkar Panggul",
+          "Lebar Muka & Panjang Punggung"
+        ],
+        correctIndex: 0,
+        explanation: "Panjang Lengan diukur dari titik ujung bahu terendah menyusuri lengan hingga batas pergelangan tangan. Panjang Rok/Busana diukur dari batas veterban pinggang lurus ke bawah sampai panjang model yang diinginkan.",
+        svg: getFrontTorsoSVG(`
+          <!-- Panjang Lengan -->
+          <line x1="176" y1="92" x2="191" y2="169" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arrowRed)" class="measure-line-active"/>
+          <circle cx="176" cy="92" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+          <!-- Panjang Rok -->
+          <line x1="130" y1="179" x2="130" y2="262" stroke="#C85A32" stroke-width="4.5" stroke-linecap="round" marker-end="url(#arrowRed)" class="measure-line-active"/>
+          <circle cx="130" cy="179" r="4" fill="#D49A3A" stroke="#1B2A4A" stroke-width="1.5"/>
+        `)
+      }
+    ];
+
+    // --- BANK DATA MODE 2: MENCOCOKKAN UKURAN (2 RONDE x 5 PASANG = 10 PASANG) ---
+    const matchingRoundsData = [
+      [
+        {
+          id: "m1",
+          badge: "Lingkar",
+          term: "Lingkar Badan",
+          desc: "Diukur sekeliling badan terbesar melewati puncak dada, ditambah kelonggaran 4 cm (4 jari).",
+          tip: "Pastikan pita ukur rata/sejajar lantai di bagian punggung."
+        },
+        {
+          id: "m2",
+          badge: "Lingkar",
+          term: "Lingkar Pinggang",
+          desc: "Diukur sekeliling pinggang terkecil tepat di atas ikatan pita veterban + 1 jari.",
+          tip: "Veterban menjadi patokan batas pinggang paling ramping."
+        },
+        {
+          id: "m3",
+          badge: "Lingkar",
+          term: "Lingkar Panggul",
+          desc: "Diukur sekeliling panggul/bokong terbesar (±18–20 cm di bawah pinggang) + 4 jari.",
+          tip: "Melalui bagian bokong yang paling menonjol."
+        },
+        {
+          id: "m4",
+          badge: "Panjang",
+          term: "Panjang Punggung",
+          desc: "Diukur dari tulang leher belakang yang menonjol lurus ke bawah sampai batas pinggang.",
+          tip: "Titik awal berada di ruas tulang tengkuk (cervicale)."
+        },
+        {
+          id: "m5",
+          badge: "Lebar",
+          term: "Lebar Punggung",
+          desc: "Diukur mendatar dari batas ketiak kiri ke kanan bagian belakang (±8–9 cm di bawah tengkuk).",
+          tip: "Menentukan lebar pola bagian punggung atas."
+        }
+      ],
+      [
+        {
+          id: "m6",
+          badge: "Lebar",
+          term: "Lebar Muka",
+          desc: "Diukur mendatar dari batas ketiak kiri ke kanan bagian depan (±5 cm di bawah lekuk leher).",
+          tip: "Berada di atas garis lingkar dada."
+        },
+        {
+          id: "m7",
+          badge: "Panjang",
+          term: "Panjang Muka",
+          desc: "Diukur dari lekuk leher depan lurus ke bawah sampai batas tali veterban pinggang.",
+          tip: "Diukur tegak lurus pada garis Tengah Muka (TM)."
+        },
+        {
+          id: "m8",
+          badge: "Bahu",
+          term: "Panjang Bahu",
+          desc: "Diukur dari titik pangkal leher tertinggi di bahu sampai titik ujung bahu terendah.",
+          tip: "Menghubungkan pangkal leher samping ke ujung tulang bahu."
+        },
+        {
+          id: "m9",
+          badge: "Kupnat",
+          term: "Tinggi Dada / Puncak Dada",
+          desc: "Diukur dari batas veterban pinggang tegak lurus ke atas sampai titik puncak dada.",
+          tip: "Menentukan posisi puncak kupnat pada pola badan depan."
+        },
+        {
+          id: "m10",
+          badge: "Lingkar",
+          term: "Lingkar Kerung Lengan",
+          desc: "Diukur sekeliling lubang ketiak dari titik ujung bahu terendah melewati ketiak.",
+          tip: "Kontrol utama saat menggambar puncak lengan (sleeve cap)."
+        }
+      ]
+    ];
+
+    // --- STATE APLIKASI ---
+    let appState = {
+      playerName: "",
+      playerClass: "",
+      mode: "complete", // 'visual' | 'matching' | 'complete'
+      score: 0,
+      streak: 0,
+      maxStreak: 0,
+      // Mode 1 Visual State
+      visIndex: 0,
+      visCorrect: 0,
+      visTotal: 12,
+      hintUsed: false,
+      isZoomed: false,
+      answered: false,
+      timerVal: 35,
+      timerId: null,
+      // Mode 2 Matching State
+      matchRoundIdx: 0,
+      matchLives: 5,
+      matchCorrect: 0,
+      matchTotal: 10,
+      selectedLeftId: null,
+      pairedIds: [], // daftar id yang sudah cocok di ronde aktif
+      // Log Riwayat Gabungan untuk Rapor
+      logs: []
+    };
+
+    // --- UTILITAS NAVIGASI & MODAL ---
+    function showScreen(id) {
+      ['screen-start', 'screen-game-visual', 'screen-game-matching', 'screen-result'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      const target = document.getElementById(id);
+      target.classList.remove('hidden');
+      target.classList.remove('fade-in');
+      void target.offsetWidth;
+      target.classList.add('fade-in');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openGuideModal() {
+      playTone('click');
+      document.getElementById('guide-modal').classList.remove('hidden');
+    }
+
+    function closeGuideModal() {
+      playTone('click');
+      document.getElementById('guide-modal').classList.add('hidden');
+    }
+
+    function confirmReturnHome() {
+      clearInterval(appState.timerId);
+      showScreen('screen-start');
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // --- MULAI PERMAINAN BERDASARKAN MODE ---
+    function selectModeAndStart(selectedMode) {
+      const nameVal = document.getElementById('player-name').value.trim();
+      const classVal = document.getElementById('player-class').value.trim();
+      const errEl = document.getElementById('name-error');
+
+      if (!nameVal || !classVal) {
+        errEl.classList.remove('hidden');
+        if (!nameVal) document.getElementById('player-name').focus();
+        else document.getElementById('player-class').focus();
+        return;
+      }
+      errEl.classList.add('hidden');
+      playTone('click');
+
+      // Pada Mode Tantangan Lengkap, ambil 6 soal visual pilihan + 2 ronde matching (10 pasang) agar durasi pas & menyeluruh
+      const visCount = selectedMode === 'complete' ? 6 : 12;
+
+      appState = {
+        playerName: nameVal,
+        playerClass: classVal,
+        mode: selectedMode,
+        score: 0,
+        streak: 0,
+        maxStreak: 0,
+        visIndex: 0,
+        visCorrect: 0,
+        visTotal: visCount,
+        visPool: selectedMode === 'complete' ? shuffleArray(visualQuestions).slice(0, 6) : visualQuestions,
+        hintUsed: false,
+        isZoomed: false,
+        answered: false,
+        timerVal: 35,
+        timerId: null,
+        matchRoundIdx: 0,
+        matchLives: 5,
+        matchCorrect: 0,
+        matchTotal: 10,
+        selectedLeftId: null,
+        pairedIds: [],
+        logs: []
+      };
+
+      if (selectedMode === 'visual' || selectedMode === 'complete') {
+        startVisualSession();
+      } else {
+        startMatchingSession();
+      }
+    }
+
+    // =========================================================================
+    // BAGIAN A: LOGIKA MODE 1 — TEBAK GAMBAR UKURAN
+    // =========================================================================
+    function startVisualSession() {
+      showScreen('screen-game-visual');
+      document.getElementById('hud-mode-badge').textContent =
+        appState.mode === 'complete' ? 'Tahap 1: Tebak Gambar' : 'Mode 1: Tebak Gambar';
+      document.getElementById('hud-q-total').textContent = appState.visTotal;
+      renderVisualQuestion();
+    }
+
+    function renderVisualQuestion() {
+      const q = appState.visPool[appState.visIndex];
+      appState.hintUsed = false;
+      appState.isZoomed = false;
+      appState.answered = false;
+
+      // Reset UI
+      const svgStage = document.getElementById('svg-container');
+      svgStage.classList.remove('zoomed');
+      document.getElementById('zoom-text').textContent = "Perbesar";
+      document.getElementById('hint-box').classList.add('hidden');
+      const btnHint = document.getElementById('btn-hint');
+      btnHint.disabled = false;
+      btnHint.classList.remove('opacity-50', 'cursor-not-allowed');
+
+      // Update HUD
+      document.getElementById('hud-level-title').textContent = q.category;
+      document.getElementById('hud-q-num').textContent = appState.visIndex + 1;
+      document.getElementById('hud-score').textContent = appState.score;
+      document.getElementById('hud-streak').textContent = `${appState.streak}x`;
+      const pct = ((appState.visIndex + 1) / appState.visTotal) * 100;
+      document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+
+      // Render Konten & SVG
+      document.getElementById('question-category').textContent = q.category;
+      document.getElementById('question-text').textContent = q.question;
+      svgStage.innerHTML = q.svg;
+
+      // Render Pilihan Ganda (Acak posisi)
+      const optionsContainer = document.getElementById('options-container');
+      optionsContainer.innerHTML = '';
+      const mapped = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
+      const shuffledOpts = shuffleArray(mapped);
+
+      const letters = ['A', 'B', 'C', 'D'];
+      shuffledOpts.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = "w-full text-left p-4 rounded-2xl border-2 border-linenDark bg-linen/50 hover:bg-goldLight/40 hover:border-navy transition flex items-center gap-3.5 group";
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-xl bg-white border border-linenDark group-hover:bg-navy group-hover:text-gold font-bold text-navy flex items-center justify-center text-sm shrink-0 transition">
+            ${letters[i]}
+          </span>
+          <span class="font-semibold text-charcoal group-hover:text-navy text-sm sm:text-base leading-snug">
+            ${opt.text}
+          </span>
+        `;
+        btn.onclick = () => handleVisualAnswer(opt.isCorrect, opt.text, btn);
+        optionsContainer.appendChild(btn);
+      });
+
+      startVisualTimer();
+    }
+
+    function startVisualTimer() {
+      clearInterval(appState.timerId);
+      appState.timerVal = 35;
+      const timerEl = document.getElementById('hud-timer');
+      timerEl.textContent = `${appState.timerVal}s`;
+      timerEl.classList.remove('text-terracotta');
+
+      appState.timerId = setInterval(() => {
+        appState.timerVal--;
+        timerEl.textContent = `${appState.timerVal}s`;
+        if (appState.timerVal <= 8) timerEl.classList.add('text-terracotta');
+        if (appState.timerVal <= 0) {
+          clearInterval(appState.timerId);
+          if (!appState.answered) {
+            handleVisualAnswer(false, "Waktu Habis", null, true);
+          }
+        }
+      }, 1000);
+    }
+
+    function toggleZoom() {
+      playTone('click');
+      appState.isZoomed = !appState.isZoomed;
+      const svgStage = document.getElementById('svg-container');
+      svgStage.classList.toggle('zoomed', appState.isZoomed);
+      document.getElementById('zoom-text').textContent = appState.isZoomed ? "Normal" : "Perbesar";
+    }
+
+    function useHint() {
+      if (appState.hintUsed || appState.answered) return;
+      playTone('click');
+      appState.hintUsed = true;
+      const q = appState.visPool[appState.visIndex];
+      document.getElementById('hint-text').textContent = q.hint;
+      document.getElementById('hint-box').classList.remove('hidden');
+      const btnHint = document.getElementById('btn-hint');
+      btnHint.disabled = true;
+      btnHint.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+
+    function handleVisualAnswer(isCorrect, chosenText, clickedBtn, isTimeout = false) {
+      if (appState.answered) return;
+      appState.answered = true;
+      clearInterval(appState.timerId);
+
+      const q = appState.visPool[appState.visIndex];
+      const correctText = q.options[q.correctIndex];
+
+      document.querySelectorAll('#options-container button').forEach(b => b.disabled = true);
+
+      let pts = 0;
+      if (isCorrect) {
+        playTone('correct');
+        appState.visCorrect++;
+        appState.streak++;
+        if (appState.streak > appState.maxStreak) appState.maxStreak = appState.streak;
+        const base = appState.hintUsed ? 75 : 100;
+        const bonus = appState.streak > 1 ? (appState.streak - 1) * 10 : 0;
+        pts = base + bonus;
+        appState.score += pts;
+        if (clickedBtn) {
+          clickedBtn.classList.remove('border-linenDark', 'bg-linen/50');
+          clickedBtn.classList.add('border-sage', 'bg-emerald-50');
+        }
+      } else {
+        playTone('wrong');
+        appState.streak = 0;
+        if (clickedBtn) {
+          clickedBtn.classList.remove('border-linenDark', 'bg-linen/50');
+          clickedBtn.classList.add('border-terracotta', 'bg-red-50');
+        }
+      }
+
+      appState.logs.push({
+        type: 'Tebak Gambar',
+        topic: correctText,
+        isCorrect: isCorrect,
+        userAnswer: chosenText,
+        detail: q.explanation
+      });
+
+      document.getElementById('hud-score').textContent = appState.score;
+      document.getElementById('hud-streak').textContent = `${appState.streak}x`;
+
+      // Tampilkan Modal Umpan Balik
+      const fbHeader = document.getElementById('fb-header');
+      if (isCorrect) {
+        fbHeader.className = "p-5 text-white flex items-center justify-between bg-sage";
+        document.getElementById('fb-icon').textContent = "✅";
+        document.getElementById('fb-status').textContent = appState.streak >= 3 ? `Kombo ${appState.streak}x! Tepat!` : "Tepat Sekali!";
+        document.getElementById('fb-points').textContent = `+${pts} Poin ${appState.hintUsed ? '(Petunjuk dipakai)' : ''}`;
+      } else {
+        fbHeader.className = "p-5 text-white flex items-center justify-between bg-terracotta";
+        document.getElementById('fb-icon').textContent = isTimeout ? "⏰" : "❌";
+        document.getElementById('fb-status').textContent = isTimeout ? "Waktu Habis!" : "Kurang Tepat";
+        document.getElementById('fb-points').textContent = "+0 Poin • Perhatikan penjelasan standar ukurnya";
+      }
+
+      document.getElementById('fb-correct-answer').textContent = correctText;
+      document.getElementById('fb-explanation').textContent = q.explanation;
+      document.getElementById('feedback-modal').classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+      playTone('click');
+      document.getElementById('feedback-modal').classList.add('hidden');
+      appState.visIndex++;
+
+      if (appState.visIndex < appState.visTotal) {
+        renderVisualQuestion();
+      } else {
+        // Selesai Sesi Tebak Gambar
+        if (appState.mode === 'complete') {
+          openTransitionModal(
+            "🔗",
+            "Tahap 1 Tuntas!",
+            "Lanjut ke Tahap 2: Mencocokkan Ukuran",
+            "Bagus! Kamu telah menyelesaikan identifikasi gambar manekin. Sekarang pasangkan 10 istilah ukuran tubuh dengan teknik mengukurnya.",
+            "Mulai Mencocokkan Ukuran",
+            () => startMatchingSession()
+          );
+        } else {
+          showFinalReport();
+        }
+      }
+    }
+
+    // =========================================================================
+    // BAGIAN B: LOGIKA MODE 2 — MENCOCOKKAN UKURAN (INTERACTIVE MATCHING)
+    // =========================================================================
+    function startMatchingSession() {
+      showScreen('screen-game-matching');
+      appState.matchRoundIdx = 0;
+      appState.matchLives = 5;
+      appState.matchCorrect = 0;
+      renderMatchingRound();
+    }
+
+    function renderMatchingRound() {
+      const roundItems = matchingRoundsData[appState.matchRoundIdx];
+      appState.selectedLeftId = null;
+      appState.pairedIds = [];
+
+      // Update HUD
+      document.getElementById('match-round-num').textContent = appState.matchRoundIdx + 1;
+      document.getElementById('match-round-total').textContent = matchingRoundsData.length;
+      document.getElementById('match-paired-count').textContent = "0";
+      document.getElementById('match-score').textContent = appState.score;
+      document.getElementById('match-streak').textContent = `${appState.streak}x`;
+      updateHeartsUI();
+
+      const fbBox = document.getElementById('match-live-feedback');
+      fbBox.className = "px-3.5 py-2 rounded-xl bg-linen text-navy text-xs font-semibold border border-linenDark";
+      fbBox.textContent = "💡 Klik (atau seret) kartu Nama Ukuran di kiri, lalu klik pasangannya di kanan.";
+
+      // Render Kolom Kiri (Urutan Tetap / Sedikit Diacak)
+      const leftCol = document.getElementById('match-left-col');
+      const rightCol = document.getElementById('match-right-col');
+      leftCol.innerHTML = '';
+      rightCol.innerHTML = '';
+      document.getElementById('matching-lines-svg').innerHTML = '';
+
+      const leftList = shuffleArray(roundItems);
+      const rightList = shuffleArray(roundItems);
+
+      leftList.forEach(item => {
+        const card = document.createElement('div');
+        card.id = `left-${item.id}`;
+        card.draggable = true;
+        card.dataset.id = item.id;
+        card.className = "match-left-card cursor-pointer p-3.5 rounded-2xl border-2 border-linenDark bg-linen/70 hover:border-navy hover:bg-white transition flex items-center justify-between gap-2 shadow-sm";
+        card.innerHTML = `
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-md bg-navy/10 text-navy text-[10px] font-bold uppercase mb-1">${item.badge}</span>
+            <div class="font-bold text-navy text-sm sm:text-base">${item.term}</div>
+          </div>
+          <span class="w-3.5 h-3.5 rounded-full border-2 border-navy bg-white shrink-0 anchor-dot"></span>
+        `;
+        // Klik / Tap
+        card.onclick = () => selectLeftCard(item.id);
+        // Drag & Drop Desktop
+        card.ondragstart = (e) => {
+          selectLeftCard(item.id);
+          e.dataTransfer.setData('text/plain', item.id);
+        };
+        leftCol.appendChild(card);
+      });
+
+      rightList.forEach(item => {
+        const card = document.createElement('div');
+        card.id = `right-${item.id}`;
+        card.dataset.id = item.id;
+        card.className = "match-right-card cursor-pointer p-3.5 rounded-2xl border-2 border-linenDark bg-white hover:border-terracotta hover:bg-goldLight/25 transition flex items-center gap-3 shadow-sm";
+        card.innerHTML = `
+          <span class="w-3.5 h-3.5 rounded-full border-2 border-terracotta bg-white shrink-0 anchor-dot"></span>
+          <p class="text-xs sm:text-sm text-charcoal font-medium leading-snug">${item.desc}</p>
+        `;
+        // Klik / Tap
+        card.onclick = () => attemptMatchRight(item.id);
+        // Drag Over & Drop Desktop
+        card.ondragover = (e) => {
+          e.preventDefault();
+          if (!appState.pairedIds.includes(item.id)) {
+            card.classList.add('border-terracotta', 'bg-goldLight/30');
+          }
+        };
+        card.ondragleave = () => {
+          if (!appState.pairedIds.includes(item.id)) {
+            card.classList.remove('border-terracotta', 'bg-goldLight/30');
+          }
+        };
+        card.ondrop = (e) => {
+          e.preventDefault();
+          const draggedId = e.dataTransfer.getData('text/plain') || appState.selectedLeftId;
+          if (draggedId) {
+            appState.selectedLeftId = draggedId;
+            attemptMatchRight(item.id);
+          }
+        };
+        rightCol.appendChild(card);
+      });
+    }
+
+    function updateHeartsUI() {
+      const hearts = "❤️".repeat(Math.max(0, appState.matchLives)) + "🖤".repeat(Math.max(0, 5 - appState.matchLives));
+      document.getElementById('match-hearts').textContent = hearts;
+    }
+
+    function selectLeftCard(id) {
+      if (appState.pairedIds.includes(id)) return;
+      playTone('click');
+      appState.selectedLeftId = id;
+
+      // Reset sorotan semua kartu kiri yang belum terpasang
+      document.querySelectorAll('.match-left-card').forEach(el => {
+        if (!appState.pairedIds.includes(el.dataset.id)) {
+          el.classList.remove('border-terracotta', 'bg-goldLight/60', 'ring-2', 'ring-terracotta/40');
+          el.classList.add('border-linenDark', 'bg-linen/70');
+        }
+      });
+
+      const activeEl = document.getElementById(`left-${id}`);
+      if (activeEl) {
+        activeEl.classList.remove('border-linenDark', 'bg-linen/70');
+        activeEl.classList.add('border-terracotta', 'bg-goldLight/60', 'ring-2', 'ring-terracotta/40');
+      }
+    }
+
+    function attemptMatchRight(rightId) {
+      if (appState.pairedIds.includes(rightId)) return;
+
+      const fbBox = document.getElementById('match-live-feedback');
+      if (!appState.selectedLeftId) {
+        playTone('click');
+        fbBox.className = "px-3.5 py-2 rounded-xl bg-goldLight text-navy text-xs font-bold border border-gold";
+        fbBox.textContent = "⚠️ Pilih dulu kartu Nama Ukuran di kolom kiri!";
+        return;
+      }
+
+      const leftId = appState.selectedLeftId;
+      const roundItems = matchingRoundsData[appState.matchRoundIdx];
+      const leftItem = roundItems.find(x => x.id === leftId);
+      const rightItem = roundItems.find(x => x.id === rightId);
+
+      const leftEl = document.getElementById(`left-${leftId}`);
+      const rightEl = document.getElementById(`right-${rightId}`);
+
+      if (leftId === rightId) {
+        // COCOK / BENAR
+        playTone('correct');
+        appState.pairedIds.push(leftId);
+        appState.selectedLeftId = null;
+        appState.matchCorrect++;
+        appState.streak++;
+        if (appState.streak > appState.maxStreak) appState.maxStreak = appState.streak;
+
+        const pts = 80 + (appState.streak > 1 ? (appState.streak - 1) * 10 : 0);
+        appState.score += pts;
+
+        // Kunci gaya visual hijau
+        leftEl.className = "match-left-card p-3.5 rounded-2xl border-2 border-sage bg-emerald-50 text-sage transition flex items-center justify-between gap-2 opacity-90";
+        rightEl.className = "match-right-card p-3.5 rounded-2xl border-2 border-sage bg-emerald-50 text-charcoal transition flex items-center gap-3 opacity-90";
+
+        // Gambar garis penghubung SVG
+        drawConnectionLine(leftEl, rightEl, '#3E6B5C');
+
+        // Catat log
+        appState.logs.push({
+          type: 'Mencocokkan',
+          topic: leftItem.term,
+          isCorrect: true,
+          userAnswer: leftItem.desc,
+          detail: `${leftItem.desc} (${leftItem.tip})`
+        });
+
+        fbBox.className = "px-3.5 py-2 rounded-xl bg-emerald-100 text-sage text-xs font-bold border border-sage/30";
+        fbBox.textContent = `✅ Cocok (+${pts} poin)! ${leftItem.term}: ${leftItem.tip}`;
+
+        document.getElementById('match-paired-count').textContent = appState.pairedIds.length;
+        document.getElementById('match-score').textContent = appState.score;
+        document.getElementById('match-streak').textContent = `${appState.streak}x`;
+
+        // Cek apakah ronde selesai (5 pasang)
+        if (appState.pairedIds.length === roundItems.length) {
+          setTimeout(() => {
+            if (appState.matchRoundIdx < matchingRoundsData.length - 1) {
+              openTransitionModal(
+                "🔗",
+                "Ronde 1 Selesai!",
+                "Lanjut ke Ronde 2 Mencocokkan Ukuran",
+                "Hebat! 5 istilah ukuran pertama sudah terpasang. Lanjutkan 5 istilah ukuran berikutnya (Lebar Muka, Panjang Muka, Bahu, Tinggi Dada, Kerung Lengan).",
+                "Mulai Ronde 2",
+                () => {
+                  appState.matchRoundIdx++;
+                  renderMatchingRound();
+                }
+              );
+            } else {
+              showFinalReport();
+            }
+          }, 700);
+        }
+
+      } else {
+        // SALAH PASANGAN
+        playTone('wrong');
+        appState.streak = 0;
+        appState.matchLives--;
+        updateHeartsUI();
+        document.getElementById('match-streak').textContent = "0x";
+
+        rightEl.classList.add('border-terracotta', 'bg-red-50', 'shake-wrong');
+        setTimeout(() => {
+          rightEl.classList.remove('border-terracotta', 'bg-red-50', 'shake-wrong');
+        }, 450);
+
+        appState.logs.push({
+          type: 'Mencocokkan',
+          topic: leftItem.term,
+          isCorrect: false,
+          userAnswer: `Dipasangkan dengan: ${rightItem.term}`,
+          detail: `Seharusnya ${leftItem.term}: ${leftItem.desc}`
+        });
+
+        fbBox.className = "px-3.5 py-2 rounded-xl bg-red-100 text-terracotta text-xs font-bold border border-red-300";
+        fbBox.textContent = `❌ Belum tepat! Deskripsi tersebut adalah cara mengukur "${rightItem.term}".`;
+
+        if (appState.matchLives <= 0) {
+          setTimeout(() => {
+            openTransitionModal(
+              "💔",
+              "Kesempatan Habis",
+              "Evaluasi Sesi Mencocokkan Selesai",
+              "Kesempatan salah sudah habis. Mari lihat rapor kompetensi dan tinjau kembali teknik pengukuran yang masih keliru.",
+              "Lihat Rapor Kompetensi",
+              () => showFinalReport()
+            );
+          }, 650);
+        }
+      }
+    }
+
+    function drawConnectionLine(leftEl, rightEl, color) {
+      const board = document.getElementById('matching-board');
+      const svg = document.getElementById('matching-lines-svg');
+      if (!board || !svg) return;
+
+      const boardRect = board.getBoundingClientRect();
+      const lRect = leftEl.getBoundingClientRect();
+      const rRect = rightEl.getBoundingClientRect();
+
+      const x1 = lRect.right - boardRect.left;
+      const y1 = lRect.top + lRect.height / 2 - boardRect.top;
+      const x2 = rRect.left - boardRect.left;
+      const y2 = rRect.top + rRect.height / 2 - boardRect.top;
+
+      const cx1 = x1 + (x2 - x1) * 0.45;
+      const cx2 = x2 - (x2 - x1) * 0.45;
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`);
+      path.setAttribute("stroke", color);
+      path.setAttribute("stroke-width", "3");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke-linecap", "round");
+      svg.appendChild(path);
+    }
+
+    // Reposisi garis penghubung jika layar di-resize
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('screen-game-matching').classList.contains('hidden')) {
+        const svg = document.getElementById('matching-lines-svg');
+        svg.innerHTML = '';
+        appState.pairedIds.forEach(id => {
+          const l = document.getElementById(`left-${id}`);
+          const r = document.getElementById(`right-${id}`);
+          if (l && r) drawConnectionLine(l, r, '#3E6B5C');
+        });
+      }
+    });
+
+    // =========================================================================
+    // BAGIAN C: MODAL TRANSISI & RAPOR KOMPETENSI AKHIR
+    // =========================================================================
+    function openTransitionModal(icon, badge, title, desc, btnText, callback) {
+      document.getElementById('trans-icon').textContent = icon;
+      document.getElementById('trans-badge').textContent = badge;
+      document.getElementById('trans-title').textContent = title;
+      document.getElementById('trans-desc').textContent = desc;
+      const btn = document.getElementById('trans-btn');
+      btn.textContent = btnText;
+      btn.onclick = () => {
+        playTone('click');
+        document.getElementById('transition-modal').classList.add('hidden');
+        callback();
+      };
+      document.getElementById('transition-modal').classList.remove('hidden');
+    }
+
+    function showFinalReport() {
+      clearInterval(appState.timerId);
+      showScreen('screen-result');
+
+      let totalItems = 0;
+      let totalCorrect = 0;
+      let modeLabel = "";
+
+      if (appState.mode === 'visual') {
+        totalItems = appState.visTotal;
+        totalCorrect = appState.visCorrect;
+        modeLabel = "Mode 1: Tebak Gambar Ukuran";
+      } else if (appState.mode === 'matching') {
+        totalItems = appState.matchTotal;
+        totalCorrect = appState.matchCorrect;
+        modeLabel = "Mode 2: Mencocokkan Ukuran";
+      } else {
+        totalItems = appState.visTotal + appState.matchTotal;
+        totalCorrect = appState.visCorrect + appState.matchCorrect;
+        modeLabel = "Mode 3: Tantangan Lengkap (Tebak Gambar + Mencocokkan)";
+      }
+
+      const accuracy = Math.min(100, Math.round((totalCorrect / totalItems) * 100));
+      const todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+      // Predikat Kompetensi
+      let predicate = "";
+      let advice = "";
+      if (accuracy >= 85) {
+        predicate = "Sangat Kompeten — Mahir Modiste 🏆";
+        advice = `Luar biasa, <strong>${appState.playerName}</strong>! Kamu telah menguasai titik-titik anatomi tubuh dan teknik pengukuran standar tata busana dengan sangat akurat. Kamu dinyatakan siap melanjutkan ke praktik mengambil ukuran teman sejawat dan konstruksi pola dasar.`;
+      } else if (accuracy >= 65) {
+        predicate = "Kompeten — Junior Tailor ✂️";
+        advice = `Bagus, <strong>${appState.playerName}</strong>! Kamu sudah memahami sebagian besar istilah dan titik ukur tubuh. Perhatikan kembali beberapa ukuran yang masih keliru (seperti posisi batas ketiak pada lebar muka/punggung atau kelonggaran jari) sebelum praktik di bengkel busana.`;
+      } else {
+        predicate = "Perlu Latihan — Calon Modiste 📐";
+        advice = `Tetap semangat, <strong>${appState.playerName}</strong>! Ketelitian titik awal dan titik akhir pita ukur sangat menentukan kenyamanan busana. Klik tombol <em>Tinjau Jawaban</em> untuk mempelajari kembali pembahasannya, lalu coba ulangi tantangan.`;
+      }
+
+      document.getElementById('result-predicate').textContent = predicate;
+      document.getElementById('result-student-info').textContent = `${appState.playerName} • Kelas ${appState.playerClass}`;
+      document.getElementById('result-mode-info').textContent = `${modeLabel} • ${todayStr}`;
+
+      document.getElementById('res-total-score').textContent = appState.score;
+      document.getElementById('res-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('res-correct-count').textContent = `${totalCorrect}/${totalItems}`;
+      document.getElementById('res-max-streak').textContent = `${appState.maxStreak}x`;
+      document.getElementById('result-advice').innerHTML = advice;
+
+      // Rincian Analisis Kompetensi per Sesi
+      const breakdownEl = document.getElementById('level-breakdown');
+      breakdownEl.innerHTML = '';
+
+      if (appState.mode === 'visual' || appState.mode === 'complete') {
+        const visPct = Math.round((appState.visCorrect / appState.visTotal) * 100);
+        const visColor = visPct >= 80 ? 'bg-sage' : (visPct >= 55 ? 'bg-gold' : 'bg-terracotta');
+        breakdownEl.innerHTML += `
+          <div>
+            <div class="flex justify-between text-xs sm:text-sm font-semibold mb-1">
+              <span class="text-navy">Identifikasi Visual Anatomi Manekin (Tebak Gambar)</span>
+              <span class="text-charcoal">${appState.visCorrect}/${appState.visTotal} Tepat (${visPct}%)</span>
+            </div>
+            <div class="w-full h-2.5 bg-linenDark rounded-full overflow-hidden">
+              <div class="${visColor} h-full rounded-full" style="width: ${visPct}%"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (appState.mode === 'matching' || appState.mode === 'complete') {
+        const matchPct = Math.round((appState.matchCorrect / appState.matchTotal) * 100);
+        const matchColor = matchPct >= 80 ? 'bg-sage' : (matchPct >= 55 ? 'bg-gold' : 'bg-terracotta');
+        breakdownEl.innerHTML += `
+          <div>
+            <div class="flex justify-between text-xs sm:text-sm font-semibold mb-1">
+              <span class="text-navy">Pemahaman Teknik & Titik Patokan Ukur (Mencocokkan)</span>
+              <span class="text-charcoal">${appState.matchCorrect}/${appState.matchTotal} Pasang (${matchPct}%)</span>
+            </div>
+            <div class="w-full h-2.5 bg-linenDark rounded-full overflow-hidden">
+              <div class="${matchColor} h-full rounded-full" style="width: ${matchPct}%"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Render Daftar Log Pembahasan
+      const reviewList = document.getElementById('review-list');
+      reviewList.innerHTML = '';
+      appState.logs.forEach((log, idx) => {
+        const badge = log.isCorrect
+          ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-sage text-xs font-bold">✓ Tepat</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-terracotta text-xs font-bold">✕ Keliru</span>`;
+
+        reviewList.innerHTML += `
+          <div class="p-3.5 rounded-2xl bg-linen/60 border border-linenDark text-xs sm:text-sm space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-navy">${idx + 1}. [${log.type}] ${log.topic}</span>
+              ${badge}
+            </div>
+            <p class="text-xs text-charcoal/80 leading-relaxed">${log.detail}</p>
+          </div>
+        `;
+      });
+    }
+
+    function toggleReviewSection() {
+      playTone('click');
+      document.getElementById('review-container').classList.toggle('hidden');
+    }
+
+    function printReportCard() {
+      playTone('click');
+      window.print();
+    }
+
+    function restartGame() {
+      playTone('click');
+      document.getElementById('review-container').classList.add('hidden');
+      showScreen('screen-start');
+    }
+  </script>
+</body>
+</html>
